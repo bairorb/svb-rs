@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>svb-rs • Local renderer</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:clamp(1rem,5vw,4rem);max-width:920px;background:#f6f5ef;color:#1b232c;font:17px/1.5 system-ui,sans-serif}h1{font-size:3rem;letter-spacing:-.05em;margin:0}p{margin:.4em 0 1.2em}button,select{font:inherit;padding:.45em .8em;color:inherit;background:white;border:1px solid #abb2b9;border-radius:.4em}button{background:#1b232c;color:white;cursor:pointer}button:disabled{opacity:.5}section{display:flex;gap:10px;flex-wrap:wrap;align-items:center}figure{margin:20px 0;padding:18px;background:white;border:1px solid #c7cbd0;border-radius:10px}canvas{display:block;max-width:100%;height:auto;margin:auto}output{font:14px monospace}a{color:#214fb0}
+</style>
+<main>
+<h1>svb-rs</h1>
+<p>Render the bundled SVB examples locally with Rust and WebAssembly.</p>
+<section><label for="file">Example</label>
+<select id="file" disabled>
+<option value="curves">Curves and transparency</option>
+<option value="v01-icon">Map pin</option>
+<option value="v03-negative">Negative origin</option>
+<option value="v04-template">Repeating shapes</option>
+<option value="offset">Scaled group</option>
+<option value="mixed">Mixed transforms</option>
+<option value="grid">256 instances</option>
+</select>
+<button disabled>Save PNG</button></section>
+<figure><canvas width="512" height="512" aria-label="Rendered example"></canvas></figure>
+<output aria-live="polite">Loading renderer…</output>
+<p><a href="https://github.com/bairorb/svb-rs">Source and compatibility</a></p>
+</main>
+<script type="module">
+import {createRenderer} from './svb.mjs';
+const select = document.querySelector('select'), canvas = document.querySelector('canvas');
+const note = document.querySelector('output'), button = document.querySelector('button');
+async function read(path) {
+  const response = await fetch(path);
+  if (!response.ok) throw Error('Cannot load ' + path);
+  return response.arrayBuffer();
+}
+try {
+  const render = await createRenderer(await read('./wasm/target/wasm32-unknown-unknown/release/svb_web.wasm'));
+  async function show() {
+    button.disabled = select.disabled = true;
+    try {
+      const bytes = await read('../fixtures/' + select.value + '.svb');
+      const {rgba, width, height} = render(bytes, 512);
+      canvas.width = width;
+      canvas.height = height;
+      canvas.getContext('2d').putImageData(new ImageData(rgba, width, height), 0, 0);
+      canvas.setAttribute('aria-label', select.selectedOptions[0].text);
+      note.textContent = bytes.byteLength + ' bytes · ' + width + ' × ' + height + ' px';
+      button.disabled = false;
+    } catch (error) { note.textContent = error.message; }
+    finally { select.disabled = false; }
+  }
+  select.onchange = show;
+  button.onclick = () => {
+    const link = document.createElement('a');
+    link.href = canvas.toDataURL();
+    link.download = select.value + '.png';
+    link.click();
+  };
+  await show();
+} catch (error) { note.textContent = error.message + '. Build the WASM target first.'; }
+</script>
+</html>

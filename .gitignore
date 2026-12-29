@@ -1,0 +1,4 @@
+/target/
+/web/wasm/target/
+/web/*.wasm
+*.png

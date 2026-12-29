@@ -1,0 +1,19 @@
+name: Rust and WebAssembly
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.88.0 --profile minimal --component rustfmt,clippy --target wasm32-unknown-unknown
+      - run: rustup override set 1.88.0
+      - run: cargo fmt --all --check && cargo fmt --manifest-path web/wasm/Cargo.toml --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked --release
+      - run: cargo run --locked --release -- check fixtures
+      - run: cargo build --locked --release --target wasm32-unknown-unknown --manifest-path web/wasm/Cargo.toml
+      - run: node web/test.mjs
